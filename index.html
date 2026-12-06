@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d9488">
+<title>EndoBily - İşlem Takip</title>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#273449;--teal:#0d9488;--teal2:#14b8a6;--text:#e2e8f0;--muted:#94a3b8;--danger:#ef4444;--ok:#22c55e;--radius:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);margin:0;min-height:100vh}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#0f766e,#0d9488);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+header h1{font-size:1.15rem;margin:0}
+header .total{font-size:.85rem;background:rgba(0,0,0,.25);padding:6px 12px;border-radius:20px}
+main{padding:14px;max-width:640px;margin:0 auto;padding-bottom:90px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);display:flex;z-index:5;box-shadow:0 -2px 12px rgba(0,0,0,.4)}
+nav button{flex:1;padding:13px 4px;background:none;border:none;color:var(--muted);font-size:.8rem;font-weight:600;cursor:pointer;border-top:3px solid transparent}
+nav button.active{color:var(--teal2);border-top-color:var(--teal2)}
+.card{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+label{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 5px;font-weight:600}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:var(--card2);color:var(--text);font-size:1rem}
+input:focus,select:focus{outline:none;border-color:var(--teal2)}
+.btn{display:inline-block;width:100%;padding:14px;border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;margin-top:10px}
+.btn-teal{background:linear-gradient(135deg,#0d9488,#14b8a6);color:#fff}
+.btn-dark{background:var(--card2);color:var(--text);border:1px solid #334155}
+.btn-danger{background:#7f1d1d;color:#fecaca}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{padding:10px 14px;border-radius:22px;background:var(--card2);border:1.5px solid #334155;color:var(--text);font-size:.88rem;cursor:pointer;user-select:none}
+.chip.on{background:var(--teal);border-color:var(--teal2);color:#fff;font-weight:700}
+.proc-row{background:var(--card2);border:1px solid #334155;border-radius:12px;padding:12px;margin-top:10px}
+.proc-row h4{margin:0 0 8px;font-size:.95rem;color:var(--teal2)}
+.proc-row .row{margin-top:6px}
+.proc-row label{margin:0 0 4px;font-size:.75rem}
+#scanModal{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
+#scanModal.open{display:flex}
+#scanModal video{flex:1;width:100%;object-fit:cover}
+.scan-hint{position:absolute;bottom:24px;left:0;right:0;text-align:center;color:#fff;font-size:.95rem;background:rgba(0,0,0,.55);padding:12px}
+.scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);width:260px;height:160px;border:3px solid var(--teal2);border-radius:14px;box-shadow:0 0 0 4000px rgba(0,0,0,.35)}
+#closeScan{position:absolute;top:16px;right:16px;z-index:2;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:1rem;padding:10px 16px;border-radius:10px}
+.rec-card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;border-left:4px solid var(--teal)}
+.rec-card .head{display:flex;justify-content:space-between;align-items:flex-start}
+.rec-card h3{margin:0;font-size:1rem}
+.rec-card .meta{font-size:.78rem;color:var(--muted);margin-top:3px}
+.rec-lines{margin-top:10px;font-size:.85rem}
+.rec-lines div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #334155}
+.rec-lines div:last-child{border-bottom:none}
+.hak{color:var(--teal2);font-weight:700}
+.del{background:none;border:none;color:var(--danger);font-size:1.1rem;cursor:pointer;padding:4px 8px}
+.del.edit{color:var(--teal2)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{background:var(--card2);border-radius:12px;padding:14px;text-align:center}
+.stat .v{font-size:1.25rem;font-weight:800;color:var(--teal2)}
+.stat .l{font-size:.72rem;color:var(--muted);margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:10px}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid #334155}
+th{color:var(--muted);font-size:.72rem}
+td.num,th.num{text-align:right}
+.badge{display:inline-block;background:#134e4a;color:#5eead4;padding:2px 8px;border-radius:10px;font-size:.7rem;margin-left:6px}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#065f46;color:#d1fae5;padding:12px 22px;border-radius:24px;font-weight:600;z-index:60;display:none}
+.empty{text-align:center;color:var(--muted);padding:40px 0;font-size:.9rem}
+.search-wrap{margin-bottom:12px}
+.small-note{font-size:.75rem;color:var(--muted);margin-top:6px}
+.seg{display:flex;background:var(--card2);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;padding:10px 4px;border:none;border-radius:9px;background:none;color:var(--muted);font-weight:700;font-size:.82rem;cursor:pointer}
+.seg button.on{background:var(--teal);color:#fff}
+.bar-row{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:.75rem}
+.bar-row .bl{width:84px;color:var(--muted);flex:0 0 auto;text-align:right;white-space:nowrap;overflow:hidden}
+.bar-track{flex:1;background:#0b1220;border-radius:6px;height:18px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,#0d9488,#14b8a6);border-radius:6px;min-width:2px}
+.bar-row .bv{width:90px;flex:0 0 auto;font-weight:700;color:var(--teal2);white-space:nowrap}
+.up{color:#4ade80}.down{color:#f87171}
+.on-pending{background:var(--teal)!important;border-color:var(--teal2)!important;color:#fff!important;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>🩺 EndoBily</h1>
+<span class="total" id="hdrTotal"></span>
+</header>
+<main>
+<!-- ============ YENİ KAYIT ============ -->
+<section id="tab-new">
+<div class="card">
+<button class="btn btn-teal" id="btnScan">📷 Kamera ile Barkod Oku</button>
+<button class="btn btn-dark" id="btnGallery">🖼️ Galeriden Barkod Oku</button>
+<input type="file" id="fileInput" accept="image/*" hidden>
+<p class="small-note" style="text-align:center">Barkodlu kağıdı veya ekranı kameraya gösterin — hasta bilgileri otomatik dolar. Okunamazsa elle de girebilirsiniz.</p>
+<div class="row">
+<button class="btn btn-dark" id="btnManual">✏️ Elle Hasta Gir</button>
+<button class="btn btn-dark" id="btnClearForm">🗑️ Formu Temizle</button>
+</div>
+</div>
+<div class="card" id="patientForm" hidden>
+<div id="editBanner" hidden style="display:flex;justify-content:space-between;align-items:center;background:#134e4a;border:1px solid #14b8a6;border-radius:10px;padding:10px 12px;margin-bottom:12px">
+<span style="font-size:.85rem;color:#5eead4;font-weight:700">✏️ Düzenleniyor: <b id="editWho"></b></span>
+<button id="btnCancelEdit" style="background:none;border:none;color:#f87171;font-size:.85rem;font-weight:700;cursor:pointer">✕ İptal</button>
+</div>
+<div class="row">
+<div><label>Hasta Adı</label><input id="pName" placeholder="Ad" autocomplete="off"></div>
+<div><label>Hasta Soyadı</label><input id="pSurname" placeholder="Soyad" autocomplete="off"></div>
+</div>
+<div class="row">
+<div><label>Hasta No</label><input id="pHastaNo" placeholder="örn. 991880" inputmode="numeric" autocomplete="off"></div>
+<div><label>Protokol No</label><input id="pProtocol" placeholder="örn. 20645025" inputmode="numeric" autocomplete="off"></div>
+</div>
+<label>Tarih (otomatik: bugün)</label><input id="pDate" type="date">
+<label>Sigorta Şirketi</label>
+<div class="row">
+<select id="pIns"></select>
+<button class="btn btn-dark" id="btnAddIns" style="flex:0 0 auto;padding:12px 16px;margin-top:0">＋</button>
+</div>
+<label style="margin-top:16px">Yapılan İşlemler <span class="badge">çoklu seçim</span></label>
+<div class="chips" id="procChips"></div>
+<div id="procRows"></div>
+<div style="margin-top:14px;text-align:right;font-size:1.05rem">
+Hakediş Tutarı: <span class="hak" id="recHak">0 ₺</span>
+</div>
+<button class="btn btn-teal" id="btnSave">💾 Kaydet</button>
+</div>
+</section>
+<!-- ============ KAYITLAR ============ -->
+<section id="tab-records" hidden>
+<div class="search-wrap">
+<input id="searchBox" placeholder="🔍 İsim, soyad, protokol veya sigorta ara...">
+<button class="btn btn-dark" id="btnPending" style="margin-top:8px;padding:11px;font-size:.85rem">⏳ Fiyat Bekleyenler</button>
+</div>
+<div id="recordsList"></div>
+</section>
+<!-- ============ ÖZET ============ -->
+<section id="tab-summary" hidden>
+<div class="card">
+<label>Ay Seçin</label>
+<input id="sumMonth" type="month">
+<div class="stat-grid" style="margin-top:14px">
+<div class="stat"><div class="v" id="stCount">0</div><div class="l">Hasta / Kayıt</div></div>
+<div class="stat"><div class="v" id="stProc">0</div><div class="l">Toplam İşlem</div></div>
+<div class="stat"><div class="v" id="stGross">0 ₺</div><div class="l">Toplam İşlem Tutarı</div></div>
+<div class="stat"><div class="v" id="stHak" style="color:#fbbf24">0 ₺</div><div class="l">AYLIK HAKEDİŞ</div></div>
+</div>
+<button class="btn btn-teal" id="btnCSV">📗 Excel Raporu İndir (.xlsx)</button>
+<div id="stPending" style="margin-top:10px;font-size:.82rem;color:#fbbf24;line-height:1.5"></div>
+</div>
+<div class="card">
+<h3 style="font-size:.95rem;margin:0 0 6px">Sigorta Bazında</h3>
+<table id="tblIns"><thead><tr><th>Sigorta</th><th class="num">İşlem</th><th class="num">Tutar</th><th class="num">Hakediş</th></tr></thead><tbody></tbody></table>
+</div>
+<div class="card">
+<h3 style="font-size:.95rem;margin:0 0 6px">İşlem Bazında</h3>
+<table id="tblProc"><thead><tr><th>İşlem</th><th class="num">Adet</th><th class="num">Tutar</th><th class="num">Hakediş</th></tr></thead><tbody></tbody></table>
+</div>
+</section>
+
+<!-- ============ ANALİZ ============ -->
+<section id="tab-analysis" hidden>
+<div class="card" style="padding:8px">
+<div class="seg" id="segRange">
+<button data-r="daily" class="on">📅 Günlük</button>
+<button data-r="weekly">📆 Haftalık</button>
+<button data-r="monthly">🗓️ Aylık</button>
+</div>
+</div>
+<div class="card">
+<div class="stat-grid" style="margin:0">
+<div class="stat"><div class="v" id="anCount">0</div><div class="l">İşlem</div></div>
+<div class="stat"><div class="v" id="anPat">0</div><div class="l">Hasta</div></div>
+<div class="stat"><div class="v" id="anGross">0 ₺</div><div class="l">Toplam Tutar</div></div>
+<div class="stat"><div class="v" id="anHak" style="color:#fbbf24">0 ₺</div><div class="l">Hakediş</div></div>
+</div>
+</div>
+<div class="card">
+<h3 style="font-size:.95rem;margin:0 0 4px" id="anaTitle"></h3>
+<div id="anaChart"></div>
+</div>
+<div class="card">
+<h3 style="font-size:.95rem;margin:0 0 6px">Dönem Detayı</h3>
+<table id="tblAna"><thead><tr><th>Periyot</th><th class="num">İşlem</th><th class="num">Hasta</th><th class="num">Tutar</th><th class="num">Hakediş</th></tr></thead><tbody></tbody></table>
+</div>
+<div class="card" id="anaCompare" hidden>
+<h3 style="font-size:.95rem;margin:0 0 6px">📊 Ay Karşılaştırması <span style="color:var(--muted);font-weight:400;font-size:.75rem">(önceki aya göre)</span></h3>
+<table id="tblCmp"><thead><tr><th>Ay</th><th class="num">İşlem</th><th class="num">Hasta</th><th class="num">Tutar</th><th class="num">Hakediş</th><th class="num">Δ%</th></tr></thead><tbody></tbody></table>
+</div>
+</section>
+</main>
+
+<nav>
+<button data-tab="new" class="active">➕ Yeni Kayıt</button>
+<button data-tab="records">📋 Kayıtlar</button>
+<button data-tab="summary">📊 Özet</button>
+<button data-tab="analysis">📈 Analiz</button>
+</nav>
+
+<!-- Kamera modal -->
+<div id="scanModal">
+<video id="videoEl" playsinline muted></video>
+<div class="scan-frame"></div>
+<button id="btnTorch" style="position:absolute;top:16px;left:16px;z-index:2;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:.9rem;padding:10px 14px;border-radius:10px">🔦 Flaş</button>
+<button id="closeScan">✕ Kapat</button>
+<button id="btnCapture" style="position:absolute;bottom:96px;left:50%;transform:translateX(-50%);z-index:2;background:rgba(13,148,136,.95);color:#fff;border:none;font-size:1rem;font-weight:700;padding:15px 26px;border-radius:30px;box-shadow:0 4px 14px rgba(0,0,0,.5)">📸 Etiketi Oku</button>
+<div class="scan-hint">Etiketi yaklaştırın, netleşince sabit tutun — 📸 ile okuyun</div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ================= VERİ ================= */
+const DEFAULT_INS = ["TSS Allianz","Allianz Hibrid","TSS AXA","TSS Anadolu","TSS Medisa","TSS Doğa","TSS Unico","TSS Türkiye","TSS Acıbadem","Acıbadem Hibrid","İş Bankası","Garanti Bankası","Halkbankası","Yapı Kredi","Ankara Sigorta","Demir Sigorta","SGK","Yabancı Hasta","Cari Hasta","TSS Katılım","Vakıfbank"];
+const PROCEDURES = ["OGD","Kolonoskopi","Gastroskopik Polipektomi","Kolonoskopik Polipektomi","EMR","ESD","Klips Uygulama","Bant Ligasyonu","PEG Açılması","ERCP","EUS","APC","Stent Uygulama"];
+
+const store = {
+get(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } },
+set(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
+};
+let records   = store.get('eb_records', []);
+let insList   = store.get('eb_ins', DEFAULT_INS);
+let patients  = store.get('eb_patients', {});   // protokol -> {name,surname}
+
+const $ = id => document.getElementById(id);
+const fmt = n => (n||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
+const today = () => new Date().toISOString().slice(0,10);
+
+/* ================= SEKMELER ================= */
+document.querySelectorAll('nav button').forEach(b=>{
+b.addEventListener('click',()=>{
+document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+b.classList.add('active');
+['new','records','summary','analysis'].forEach(t=>$('tab-'+t).hidden = (t!==b.dataset.tab));
+if(b.dataset.tab==='records') renderRecords();
+if(b.dataset.tab==='summary') renderSummary();
+if(b.dataset.tab==='analysis') renderAnalysis();
+});
+});
+
+/* ================= BİLDİRİM ================= */
+let toastTimer;
+function toast(msg){
+const t=$('toast'); t.textContent=msg; t.style.display='block';
+clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.display='none',2200);
+}
+
+/* ================= SİGORTA ================= */
+function fillIns(){
+const sel=$('pIns'); sel.innerHTML='';
+insList.forEach(s=>{ const o=document.createElement('option'); o.value=o.textContent=s; sel.appendChild(o); });
+}
+$('btnAddIns').addEventListener('click',()=>{
+const n=prompt('Yeni sigorta şirketi adı:');
+if(n && n.trim()){ insList.push(n.trim()); store.set('eb_ins',insList); fillIns(); $('pIns').value=n.trim(); toast('Sigorta eklendi ✓'); }
+});
+
+/* ================= İŞLEM CHİPS ================= */
+const selected = new Map(); // name -> {qty}
+function renderChips(){
+const box=$('procChips'); box.innerHTML='';
+PROCEDURES.forEach(p=>{
+const c=document.createElement('div');
+c.className='chip'+(selected.has(p)?' on':'');
+c.textContent=p;
+c.onclick=()=>{ selected.has(p)?selected.delete(p):selected.set(p,{qty:1}); renderChips(); renderRows(); };
+box.appendChild(c);
+});
+}
+function renderRows(){
+// Düzenleme sırasında girilen değerleri koru (chip ekleyip çıkarınca kaybolmasın)
+const vals={};
+document.querySelectorAll('#procRows .proc-row').forEach(r=>{
+const p=r.querySelector('h4').textContent;
+vals[p]={price:r.querySelector('.price').value, pct:r.querySelector('.pct').value,
+qty:r.querySelector('.qty')?r.querySelector('.qty').value:1};
+});
+const box=$('procRows'); box.innerHTML='';
+selected.forEach((v,p)=>{
+const d=document.createElement('div'); d.className='proc-row';
+let qtyHtml='';
+if(p==='Klips Uygulama'){
+qtyHtml='<div style="max-width:110px"><label>Klips Adedi</label><input type="number" min="1" inputmode="numeric" class="qty" data-p="'+p+'" value="'+(v.qty||1)+'"></div>';
+}
+d.innerHTML='<h4>'+p+'</h4><div class="row">'+qtyHtml+
+'<div><label>İşlem Fiyatı (₺)</label><input type="number" min="0" step="0.01" inputmode="decimal" class="price" data-p="'+p+'" placeholder="0.00"></div>'+
+'<div><label>Hakediş %</label><select class="pct" data-p="'+p+'">'+pctOptions()+'</select></div></div>';
+box.appendChild(d);
+});
+// korunan değerleri geri yükle
+box.querySelectorAll('.proc-row').forEach(r=>{
+const p=r.querySelector('h4').textContent;
+if(vals[p]){
+r.querySelector('.price').value=vals[p].price;
+r.querySelector('.pct').value=vals[p].pct;
+const q=r.querySelector('.qty'); if(q) q.value=vals[p].qty;
+}
+});
+box.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',updateHakPreview));
+updateHakPreview();
+}
+function pctOptions(){
+let s='<option value="">Seçin</option>';
+for(let i=5;i<=100;i+=5) s+='<option value="'+i+'">%'+i+'</option>';
+return s;
+}
+function updateHakPreview(){
+let t=0;
+document.querySelectorAll('#procRows .proc-row').forEach(r=>{
+const pr=parseFloat(r.querySelector('.price').value)||0;
+const pc=parseFloat(r.querySelector('.pct').value)||0;
+t+=pr*pc/100;
+});
+$('recHak').textContent=fmt(t);
+}
+
+/* ================= BARKOD / KAMERA ================= */
+let codeReader=null, videoTrack=null, torchOn=false;
+$('btnScan').addEventListener('click',startScan);
+
+function makeReader(){
+const hints=new Map();
+hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+return new ZXing.BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 150 });
+}
+
+async function startScan(){
+$('scanModal').classList.add('open');
+try{
+if(!codeReader) codeReader=makeReader();
+const constraints={ video:{ facingMode:'environment', focusMode:'continuous', width:{ideal:1920}, height:{ideal:1080} } };
+await codeReader.decodeFromConstraints(constraints,'videoEl',(res)=>{
+if(res){ onScanned(res.getText()); }
+});
+const stream=$('videoEl').srcObject;
+if(stream && stream.getVideoTracks().length) videoTrack=stream.getVideoTracks()[0];
+}catch(e){
+toast('Kamera açılamadı: izin verdiğinizden emin olun');
+closeScan();
+}
+}
+function toggleTorch(){
+if(!videoTrack || !videoTrack.getCapabilities){ toast('Flaş desteği yok'); return; }
+if(!videoTrack.getCapabilities().torch){ toast('Bu cihazda flaş desteği yok'); return; }
+torchOn=!torchOn;
+videoTrack.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{});
+$('btnTorch').textContent=torchOn?'🔦 Kapat':'🔦 Flaş';
+}
+$('btnTorch').addEventListener('click',toggleTorch);
+function closeScan(){ $('scanModal').classList.remove('open'); if(codeReader){ try{codeReader.reset();}catch(e){} } torchOn=false; $('btnTorch').textContent='🔦 Flaş'; }
+$('closeScan').addEventListener('click',closeScan);
+
+function onScanned(text){
+beep();
+const info=parseScan(text);
+$('pName').value=info.name; $('pSurname').value=info.surname; $('pProtocol').value=info.protocol||''; $('pHastaNo').value=info.hastaNo||'';
+$('patientForm').hidden=false;
+closeScan();
+toast(info.fromMemory ? 'Kayıtlı hastadan bulundu ✓' : 'Barkod okundu ✓');
+$('pIns').focus();
+}
+
+/* Barkod metnini hasta bilgisine çevir */
+function parseScan(t){
+t=(t||'').trim();
+let protocol='', name='', surname='', fromMemory=false;
+const m=t.match(/(\d{2,}[\-\/]?\d{4,}|\d{6,})/);
+if(m){ protocol=m[0]; t=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).trim(); }
+else{
+const nums=t.match(/\d+/g);
+if(nums){ const longest=nums.reduce((a,b)=>a.length>=b.length?a:b); protocol=longest; t=t.replace(longest,' ').trim(); }
+}
+t=t.replace(/\b(hasta|patient|name|ad[iı]?|soyad[iı]?|protokol|protocol|no|number|tc)\b[\s:\-\_,.]*?/gi,' ');
+const words=t.replace(/[^\p{L}\p{M}\s]/gu,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+if(words.length>=2){ name=words[0]; surname=words.slice(1).join(' '); }
+else if(words.length===1){ surname=words[0]; }
+let hastaNo='';
+const mem = protocol ? patients[protocol] : null;
+if(mem){
+if(!name){ name=mem.name||''; surname=mem.surname||''; fromMemory=true; }
+hastaNo = mem.hastaNo || (mem.protocol!==protocol ? protocol : '');
+protocol = mem.protocol || protocol;
+}
+return {name, surname, protocol, hastaNo, fromMemory};
+}
+
+function beep(){
+try{
+const ctx=new (window.AudioContext||window.webkitAudioContext)();
+const o=ctx.createOscillator(), g=ctx.createGain();
+o.frequency.value=880; g.gain.value=.12;
+o.connect(g); g.connect(ctx.destination);
+o.start(); o.stop(ctx.currentTime+0.18);
+}catch(e){}
+}
+
+/* ================= GALERİDEN OKUMA ================= */
+$('btnGallery').addEventListener('click',()=>$('fileInput').click());
+$('fileInput').addEventListener('change', async e=>{
+const file=e.target.files[0]; if(!file) return;
+try{
+const reader=makeReader();
+const img=new Image();
+img.src=URL.createObjectURL(file);
+await new Promise(res=>{img.onload=res;});
+const res=await reader.decodeFromImage(img);
+if(res) onScanned(res.getText());
+else toast('Barkod bulunamadı, tekrar deneyin');
+}catch(err){ toast('Barkod bulunamadı — daha net bir fotoğraf deneyin'); }
+e.target.value='';
+});
+
+/* ================= HASTA OTOMATİK TAMAMLAMA ================= */
+function lookupPatient(v){
+if(v && patients[v]){
+const p=patients[v];
+$('pName').value=p.name||''; $('pSurname').value=p.surname||'';
+if(p.protocol) $('pProtocol').value=p.protocol;
+if(p.hastaNo)  $('pHastaNo').value=p.hastaNo;
+toast('Hasta hafızadan bulundu ✓');
+}
+}
+$('pProtocol').addEventListener('input',e=>lookupPatient(e.target.value.trim()));
+$('pHastaNo').addEventListener('input',e=>lookupPatient(e.target.value.trim()));
+
+/* ================= MANUEL GİRİŞ ================= */
+$('btnManual').addEventListener('click',()=>{ $('patientForm').hidden=false; $('pName').focus(); });
+$('btnClearForm').addEventListener('click',clearForm);
+function clearForm(){
+cancelEdit();
+['pName','pSurname','pProtocol','pHastaNo'].forEach(i=>$(i).value='');
+$('pDate').value=today();
+selected.clear(); renderChips(); renderRows();
+}
+
+/* ================= DÜZENLEME ================= */
+let editingId=null;
+
+function startEdit(id){
+const r=records.find(x=>x.id===id); if(!r) return;
+editingId=id;
+$('patientForm').hidden=false;
+$('pName').value=r.name; $('pSurname').value=r.surname;
+$('pProtocol').value=r.protocol||''; $('pHastaNo').value=r.hastaNo||'';
+$('pDate').value=r.date||today(); $('pIns').value=r.ins;
+selected.clear();
+r.lines.forEach(l=>selected.set(l.p,{qty:l.q||1}));
+renderChips(); renderRows();
+document.querySelectorAll('#procRows .proc-row').forEach(row=>{
+const line=r.lines.find(l=>l.p===row.querySelector('h4').textContent); if(!line) return;
+row.querySelector('.price').value=line.price>0?line.price:'';
+row.querySelector('.pct').value=line.pct>0?String(line.pct):'';
+const q=row.querySelector('.qty'); if(q) q.value=line.q||1;
+});
+updateHakPreview();
+$('editBanner').hidden=false;
+$('editWho').textContent=r.name+' '+r.surname+' ('+(r.protocol||r.hastaNo||'')+')';
+$('btnSave').textContent='💾 Değişiklikleri Kaydet';
+document.querySelector('nav button[data-tab="new"]').click();
+window.scrollTo(0,0);
+toast('Kayıt düzenleme modunda ✏️');
+}
+function cancelEdit(){
+editingId=null;
+$('editBanner').hidden=true;
+$('btnSave').textContent='💾 Kaydet';
+}
+
+/* ================= KAYDET ================= */
+$('btnCancelEdit').addEventListener('click',()=>{ clearForm(); toast('Düzenleme iptal edildi'); });
+$('btnSave').addEventListener('click',()=>{
+const name=$('pName').value.trim(), surname=$('pSurname').value.trim();
+const protocol=$('pProtocol').value.trim();
+const hastaNo=$('pHastaNo').value.trim();
+const ins=$('pIns').value, date=$('pDate').value||today();
+if(!name||!surname)   return toast('Hasta adı ve soyadı gerekli ⚠️');
+if(!protocol)        return toast('Protokol no gerekli ⚠️');
+if(selected.size===0)return toast('En az bir işlem seçin ⚠️');
+
+const lines=[];
+for(const r of document.querySelectorAll('#procRows .proc-row')){
+const p=r.querySelector('h4').textContent;
+const price=parseFloat(r.querySelector('.price').value)||0;
+const pct=parseFloat(r.querySelector('.pct').value)||0;
+const qty=r.querySelector('.qty')?parseInt(r.querySelector('.qty').value)||1:1;
+lines.push({p,q:qty,price,pct});
+}
+const pending=lines.some(l=>!l.price||!l.pct);
+if(editingId){
+const idx=records.findIndex(r=>r.id===editingId);
+if(idx>-1) records[idx]={id:editingId, date, name, surname, hastaNo, protocol, ins, lines};
+toast('Kayıt güncellendi ✓'+(pending?' — fiyat bekleyen işlem var':''));
+}else{
+records.push({id:Date.now(), date, name, surname, hastaNo, protocol, ins, lines});
+toast('Kayıt eklendi ✓'+(pending?' — fiyatları sonra ekleyebilirsiniz':''));
+}
+store.set('eb_records',records);
+const info={name,surname,hastaNo,protocol};
+if(protocol) patients[protocol]=info;
+if(hastaNo)  patients[hastaNo]=info;
+store.set('eb_patients',patients);
+cancelEdit();
+clearForm();
+updateHeader();
+});
+
+/* ================= KAYITLAR LİSTESİ ================= */
+let pendingOnly=false;
+$('btnPending').addEventListener('click',()=>{ pendingOnly=!pendingOnly; $('btnPending').classList.toggle('on-pending',pendingOnly); renderRecords(); });
+
+function renderRecords(){
+const q=($('searchBox').value||'').toLowerCase();
+const list=$('recordsList'); list.innerHTML='';
+const pendTotal=records.reduce((a,r)=>a+(r.lines.some(l=>!l.price||!l.pct)?1:0),0);
+$('btnPending').textContent='⏳ Fiyat Bekleyenler'+(pendTotal?' ('+pendTotal+')':'');
+$('btnPending').classList.toggle('on-pending',pendingOnly);
+const filtered=records.filter(r=>{
+if(pendingOnly && !r.lines.some(l=>!l.price||!l.pct)) return false;
+const s=(r.name+' '+r.surname+' '+(r.protocol||'')+' '+(r.hastaNo||'')+' '+r.ins).toLowerCase();
+return s.includes(q);
+}).sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.id-a.id));
+if(!filtered.length){ list.innerHTML='<div class="empty">Kayıt bulunamadı</div>'; return; }
+filtered.forEach(r=>{
+const gross=r.lines.reduce((a,l)=>a+l.price,0);
+const hak  =r.lines.reduce((a,l)=>a+l.price*l.pct/100,0);
+const card=document.createElement('div'); card.className='rec-card';
+const lines=r.lines.map(l=>'<div><span>'+l.p+(l.q>1?' ×'+l.q:'')+(l.pct?' <span style="color:var(--muted)">(%'+l.pct+')</span>':'')+'</span><span>'+(l.price?fmt(l.price):'<span style="color:#fbbf24">⏳ bekliyor</span>')+'</span></div>').join('');
+card.innerHTML='<div class="head"><div><h3>'+r.name+' '+r.surname+'</h3>'+
+'<div class="meta">📅 '+trDate(r.date)+(r.protocol?' &nbsp;•&nbsp; 🏥 '+r.protocol:'')+(r.hastaNo?' &nbsp;•&nbsp; #️⃣ '+r.hastaNo:'')+' &nbsp;•&nbsp; 🛡️ '+r.ins+(r.lines.some(l=>!l.price||!l.pct)?' &nbsp;<span style="color:#fbbf24">⏳ fiyat bekliyor</span>':'')+'</div></div>'+
+'<button class="del edit" data-edit="'+r.id+'">✏️</button><button class="del" data-id="'+r.id+'">🗑️</button></div>'+
+'<div class="rec-lines">'+lines+'</div>'+
+'<div style="margin-top:8px;text-align:right;font-size:.9rem">Toplam: '+(gross?fmt(gross):'—')+' &nbsp;|&nbsp; <span class="hak">Hakediş: '+(hak?fmt(hak):'—')+'</span></div>';
+list.appendChild(card);
+});
+list.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>startEdit(Number(b.dataset.edit))));
+list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>{
+if(confirm('Bu kayıt silinsin mi?')){
+records=records.filter(r=>r.id!=b.dataset.id);
+store.set('eb_records',records); renderRecords(); updateHeader();
+}
+}));
+}
+$('searchBox').addEventListener('input',renderRecords);
+function trDate(d){ if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'.'+m+'.'+y; }
+
+/* ================= AYLIK ÖZET ================= */
+function monthRecords(ym){ return records.filter(r=>(r.date||'').startsWith(ym)); }
+function renderSummary(){
+const ym=$('sumMonth').value || today().slice(0,7);
+$('sumMonth').value=ym;
+const mr=monthRecords(ym);
+const nProc=mr.reduce((a,r)=>a+r.lines.length,0);
+const gross=mr.reduce((a,r)=>a+r.lines.reduce((x,l)=>x+l.price,0),0);
+const hak  =mr.reduce((a,r)=>a+r.lines.reduce((x,l)=>x+l.price*l.pct/100,0),0);
+$('stCount').textContent=mr.length;
+$('stProc').textContent=nProc;
+$('stGross').textContent=fmt(gross);
+$('stHak').textContent=fmt(hak);
+const pendN=mr.reduce((a,r)=>a+r.lines.filter(l=>!l.price||!l.pct).length,0);
+$('stPending').textContent= pendN ? ('⏳ '+pendN+' işlemin fiyatı/yüzdesi henüz girilmedi — ay sonunda Kayıtlar sekmesindeki "Fiyat Bekleyenler" filtresiyle hızlıca tamamlayabilirsiniz.') : '';
+
+const byIns={};
+mr.forEach(r=>r.lines.forEach(l=>{
+byIns[r.ins]=byIns[r.ins]||{n:0,g:0,h:0};
+byIns[r.ins].n++; byIns[r.ins].g+=l.price; byIns[r.ins].h+=l.price*l.pct/100;
+}));
+const ti=document.querySelector('#tblIns tbody'); ti.innerHTML='';
+Object.entries(byIns).sort((a,b)=>b[1].h-a[1].h).forEach(([k,v])=>{
+ti.innerHTML+='<tr><td>'+k+'</td><td class="num">'+v.n+'</td><td class="num">'+fmt(v.g)+'</td><td class="num" style="color:#fbbf24;font-weight:700">'+fmt(v.h)+'</td></tr>';
+});
+if(!ti.innerHTML) ti.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--muted)">Bu ay kayıt yok</td></tr>';
+
+const byP={};
+mr.forEach(r=>r.lines.forEach(l=>{
+byP[l.p]=byP[l.p]||{n:0,g:0,h:0};
+byP[l.p].n++; byP[l.p].g+=l.price; byP[l.p].h+=l.price*l.pct/100;
+}));
+const tp=document.querySelector('#tblProc tbody'); tp.innerHTML='';
+Object.entries(byP).sort((a,b)=>b[1].h-a[1].h).forEach(([k,v])=>{
+tp.innerHTML+='<tr><td>'+k+'</td><td class="num">'+v.n+'</td><td class="num">'+fmt(v.g)+'</td><td class="num" style="color:#fbbf24;font-weight:700">'+fmt(v.h)+'</td></tr>';
+});
+if(!tp.innerHTML) tp.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--muted)">Bu ay kayıt yok</td></tr>';
+}
+$('sumMonth').addEventListener('change',renderSummary);
+
+/* ================= XLSX ÜRETİCİ ================= */
+function crc32(u8){
+if(!crc32.t){ crc32.t=[]; for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; crc32.t[n]=c>>>0; } }
+let c=0xFFFFFFFF;
+for(let i=0;i<u8.length;i++) c=crc32.t[(c^u8[i])&255]^(c>>>8);
+return (c^0xFFFFFFFF)>>>0;
+}
+function zipStore(files){
+const enc=new TextEncoder();
+const parts=[], central=[]; let offset=0;
+for(const f of files){
+const name=enc.encode(f.name), data=f.data, crc=crc32(data);
+const head=new DataView(new ArrayBuffer(30));
+head.setUint32(0,0x04034b50,true); head.setUint16(4,20,true); head.setUint16(6,0x0800,true);
+head.setUint16(8,0,true); head.setUint16(10,0,true); head.setUint16(12,0,true);
+head.setUint32(14,crc,true); head.setUint32(18,data.length,true); head.setUint32(22,data.length,true);
+head.setUint16(26,name.length,true); head.setUint16(28,0,true);
+central.push({name,crc,size:data.length,offset});
+parts.push(new Uint8Array(head.buffer), name, data);
+offset+=30+name.length+data.length;
+}
+const cdStart=offset, cd=[];
+for(const c of central){
+const h=new DataView(new ArrayBuffer(46));
+h.setUint32(0,0x02014b50,true); h.setUint16(4,20,true); h.setUint16(6,20,true);
+h.setUint16(8,0x0800,true); h.setUint16(10,0,true);
+h.setUint32(16,c.crc,true); h.setUint32(20,c.size,true); h.setUint32(24,c.size,true);
+h.setUint16(28,c.name.length,true); h.setUint32(42,c.offset,true);
+cd.push(new Uint8Array(h.buffer), c.name);
+offset+=46+c.name.length;
+}
+const cdSize=offset-cdStart;
+const eocd=new DataView(new ArrayBuffer(22));
+eocd.setUint32(0,0x06054b50,true);
+eocd.setUint16(8,central.length,true); eocd.setUint16(10,central.length,true);
+eocd.setUint32(12,cdSize,true); eocd.setUint32(16,cdStart,true);
+const out=new Uint8Array(offset+22); let o=0;
+const put=p=>{out.set(p,o); o+=p.length;};
+parts.forEach(put); cd.forEach(put); put(new Uint8Array(eocd.buffer));
+return out;
+}
+function xesc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function numStr(n){ return String(Math.round(n*100)/100); }
+function colL(n){ let s=''; n++; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=(n-1-m)/26|0; } return s; }
+
+function sheetXml(rows, widths){
+let out='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+if(widths){ out+='<cols>'; widths.forEach((w,i)=>{ out+='<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }); out+='</cols>'; }
+out+='<sheetData>';
+rows.forEach((row,ri)=>{
+out+='<row r="'+(ri+1)+'">';
+row.forEach((c,ci)=>{
+if(!c||c.v===''||c.v==null) return;
+const ref=colL(ci)+(ri+1), s=c.s||0;
+if(c.f) out+='<c r="'+ref+'" s="'+s+'"><f>'+c.f+'</f><v>'+numStr(c.v)+'</v></c>';
+else if(typeof c.v==='number') out+='<c r="'+ref+'" s="'+s+'"><v>'+numStr(c.v)+'</v></c>';
+else out+='<c r="'+ref+'" t="inlineStr" s="'+s+'"><is><t>'+xesc(c.v)+'</t></is></c>';
+});
+out+='</row>';
+});
+return out+'</sheetData></worksheet>';
+}
+
+const XLSX_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
++'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
++'<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00&quot; ₺&quot;"/></numFmts>'
++'<fonts count="4">'
++'<font><sz val="11"/><name val="Calibri"/></font>'
++'<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
++'<font><b/><sz val="11"/><name val="Calibri"/></font>'
++'<font><b/><sz val="14"/><color rgb="FF0D9488"/><name val="Calibri"/></font>'
++'</fonts>'
++'<fills count="3">'
++'<fill><patternFill patternType="none"/></fill>'
++'<fill><patternFill patternType="gray125"/></fill>'
++'<fill><patternFill patternType="solid"><fgColor rgb="FF0D9488"/><bgColor indexed="64"/></patternFill></fill>'
++'</fills>'
++'<borders count="2">'
++'<border><left/><right/><top/><bottom/><diagonal/></border>'
++'<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>'
++'</borders>'
++'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
++'<cellXfs count="8">'
++'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
++'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
++'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
++'<xf numFmtId="164" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/>'
++'<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
++'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
++'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
++'<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
++'</cellXfs></styleSheet>';
+
+function buildXlsx(sheetDefs){
+const enc=new TextEncoder();
+const files=[];
+let sheetsTag='', relsTag='';
+sheetDefs.forEach((sh,i)=>{
+const id=i+1;
+sheetsTag+='<sheet name="'+xesc(sh.name)+'" sheetId="'+id+'" r:id="rId'+id+'"/>';
+relsTag+='<Relationship Id="rId'+id+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+id+'.xml"/>';
+files.push({name:'xl/worksheets/sheet'+id+'.xml', data:enc.encode(sheetXml(sh.rows, sh.widths))});
+});
+const n=sheetDefs.length+1;
+relsTag+='<Relationship Id="rId'+n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+files.push({name:'xl/workbook.xml', data:enc.encode(
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
++'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheetsTag+'</sheets></workbook>')});
+files.push({name:'xl/styles.xml', data:enc.encode(XLSX_STYLES)});
+files.push({name:'xl/_rels/workbook.xml.rels', data:enc.encode(
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+relsTag+'</Relationships>')});
+files.push({name:'_rels/.rels', data:enc.encode(
+'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')});
+let ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
++'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
++'<Default Extension="xml" ContentType="application/xml"/>'
++'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
++'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+sheetDefs.forEach((sh,i)=>{ ct+='<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; });
+files.push({name:'[Content_Types].xml', data:enc.encode(ct+'</Types>')});
+return zipStore(files);
+}
+
+/* ================= EXCEL RAPORU ================= */
+$('btnCSV').addEventListener('click',()=>{
+const ym=$('sumMonth').value;
+const mr=monthRecords(ym).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.id-b.id);
+if(!mr.length) return toast('Bu ay indirilecek kayıt yok');
+const mName=trM[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+
+/* --- Sayfa 1: Detay --- */
+const detRows=[
+[{v:'EndoBily — Aylık Hakediş Raporu', s:6}],
+[{v:'Dönem: '+mName, s:7}],
+[],
+['Tarih','Hasta Adı Soyadı','Hasta No','Protokol No','Sigorta Şirketi','İşlem','Adet','İşlem Fiyatı','Hakediş %','Hakediş Tutarı'].map(v=>({v, s:1})),
+];
+let rIdx=5, sumGross=0, sumHak=0, sumAdet=0;
+mr.forEach(r=>r.lines.forEach(l=>{
+const h=l.price*l.pct/100;
+sumGross+=l.price; sumHak+=h; sumAdet+=l.q||1;
+detRows.push([
+{v:trDate(r.date), s:5}, {v:r.name+' '+r.surname, s:5}, {v:r.hastaNo||'', s:5}, {v:r.protocol||'', s:5},
+{v:r.ins, s:5}, {v:l.p, s:5}, {v:l.q||1, s:5},
+{v:l.price>0?l.price:'', s:l.price>0?2:5}, {v:l.pct>0?l.pct/100:'', s:l.pct>0?4:5},
+{v:(l.price>0&&l.pct>0)?h:'', s:2},,
+]);
+rIdx++;
+}));
+const last=rIdx-1;
+detRows.push([
+{v:'TOPLAM', s:1}, {v:'', s:1}, {v:'', s:1}, {v:'', s:1}, {v:'', s:1}, {v:mr.length+' hasta', s:1},
+{v:sumAdet, s:1, f:'SUM(G5:G'+last+')'},
+{v:sumGross, s:3, f:'SUM(H5:H'+last+')'},
+{v:'', s:1},
+{v:sumHak, s:3, f:'SUM(J5:J'+last+')'},
+]);
+
+/* --- Sayfa 2: Özet --- */
+const ozRows=[[{v:'Dönem Özeti — '+mName, s:6}],[]];
+const pats=new Set(mr.map(r=>r.protocol||('x'+r.id)));
+const g=mr.reduce((a,r)=>a+r.lines.reduce((x,l)=>x+l.price,0),0);
+const h=mr.reduce((a,r)=>a+r.lines.reduce((x,l)=>x+l.price*l.pct/100,0),0);
+const islm=mr.reduce((a,r)=>a+r.lines.length,0);
+ozRows.push([{v:'Toplam Hasta Kaydı', s:1},{v:mr.length, s:5},{v:'Toplam İşlem Adedi', s:1},{v:islm, s:5}]);
+ozRows.push([{v:'Toplam İşlem Tutarı', s:1},{v:g, s:2},{v:'AYLIK HAKEDİŞ', s:1},{v:h, s:3}]);
+ozRows.push([]);
+ozRows.push([{v:'Sigorta Şirketine Göre', s:6}]);
+ozRows.push(['Sigorta','İşlem','Hasta','Tutar','Hakediş'].map(v=>({v, s:1})));
+const byIns={};
+mr.forEach(r=>r.lines.forEach(l=>{
+byIns[r.ins]=byIns[r.ins]||{n:0,g:0,h:0,p:{}};
+byIns[r.ins].n++; byIns[r.ins].g+=l.price; byIns[r.ins].h+=l.price*l.pct/100;
+byIns[r.ins].p[r.protocol||('x'+r.id)]=1;
+}));
+Object.entries(byIns).sort((a,b)=>b[1].h-a[1].h).forEach(([k,v])=>{
+ozRows.push([{v:k, s:5},{v:v.n, s:5},{v:Object.keys(v.p).length, s:5},{v:v.g, s:2},{v:v.h, s:2}]);
+});
+ozRows.push([]);
+ozRows.push([{v:'İşlem Türüne Göre', s:6}]);
+ozRows.push(['İşlem','Adet','Tutar','Hakediş'].map(v=>({v, s:1})));
+const byP={};
+mr.forEach(r=>r.lines.forEach(l=>{
+byP[l.p]=byP[l.p]||{n:0,g:0,h:0};
+byP[l.p].n++; byP[l.p].g+=l.price; byP[l.p].h+=l.price*l.pct/100;
+}));
+Object.entries(byP).sort((a,b)=>b[1].h-a[1].h).forEach(([k,v])=>{
+ozRows.push([{v:k, s:5},{v:v.n, s:5},{v:v.g, s:2},{v:v.h, s:2}]);
+});
+
+/* --- Sayfa 3: Aylık Kıyas --- */
+const kyRows=[[{v:'Aylık Karşılaştırma (tüm kayıtlar)', s:6}],[]];
+kyRows.push(['Ay','İşlem','Hasta','Tutar','Hakediş','Önceki Aya Göre'].map(v=>({v, s:1})));
+const mb=bucketize(d=>d.slice(0,7));
+const months=Object.keys(mb).sort();
+let prev=null;
+months.forEach(k=>{
+const b=mb[k];
+let dlt='—';
+if(prev && prev.h>0){ const d=(b.hak-prev.hak)/prev.hak*100; dlt=(d>=0?'+':'')+d.toFixed(1).replace('.',',')+'%'; }
+else if(prev){ dlt='yeni'; }
+kyRows.push([{v:trM[+k.slice(5,7)-1]+' '+k.slice(0,4), s:5},{v:b.procs, s:5},{v:patsOf(b), s:5},{v:b.gross, s:2},{v:b.hak, s:2},{v:dlt, s:5}]);
+prev=b;
+});
+
+const u8=buildXlsx([
+{name:'Detay', rows:detRows, widths:[11,22,11,13,20,26,7,14,10,16]},
+{name:'Özet', rows:ozRows, widths:[24,18,22,18,16]},
+{name:'Aylık Kıyas', rows:kyRows, widths:[16,9,9,14,14,18]},
+]);
+const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+a.download='hakedis-raporu-'+ym+'.xlsx'; a.click();
+toast('Excel raporu indirildi ✓');
+});
+
+/* ================= ANALİZ ================= */
+const trM=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+let anaRange='daily';
+
+function parseD(d){ return new Date(d+'T00:00:00'); }
+function weekStart(d){ const x=parseD(d); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x.toISOString().slice(0,10); }
+function dPlus(d,n){ const x=parseD(d); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); }
+
+function bucketize(keyFn){
+const m={};
+records.forEach(r=>{
+if(!r.date) return;
+const k=keyFn(r.date);
+r.lines.forEach(l=>{
+if(!m[k]) m[k]={procs:0,gross:0,hak:0,pats:{}};
+m[k].procs++; m[k].gross+=l.price; m[k].hak+=l.price*l.pct/100;
+m[k].pats[r.protocol||('x'+r.id)]=1;
+});
+});
+return m;
+}
+const patsOf=b=>Object.keys(b.pats||{}).length;
+
+document.querySelectorAll('#segRange button').forEach(b=>{
+b.addEventListener('click',()=>{ anaRange=b.dataset.r; renderAnalysis(); });
+});
+
+function renderAnalysis(){
+document.querySelectorAll('#segRange button').forEach(b=>b.classList.toggle('on',b.dataset.r===anaRange));
+const now=new Date();
+let keys=[], keyFn, title, labelFn;
+if(anaRange==='daily'){
+keyFn=d=>d; title='Son 30 Gün — Günlük Hakediş Trendi';
+labelFn=k=>k.slice(8)+'.'+k.slice(5,7);
+for(let i=29;i>=0;i--){ const x=new Date(now); x.setDate(x.getDate()-i); keys.push(x.toISOString().slice(0,10)); }
+}else if(anaRange==='weekly'){
+keyFn=weekStart; title='Son 12 Hafta — Haftalık Hakediş';
+const ws=parseD(weekStart(now.toISOString().slice(0,10)));
+for(let i=11;i>=0;i--){ const x=new Date(ws); x.setDate(x.getDate()-7*i); keys.push(x.toISOString().slice(0,10)); }
+labelFn=k=>k.slice(8)+'.'+k.slice(5,7)+'–'+dPlus(k,6).slice(8)+'.'+dPlus(k,6).slice(5,7);
+}else{
+keyFn=d=>d.slice(0,7); title='Aylara Göre Hakediş Trendi';
+const set={}; records.forEach(r=>{ if(r.date) set[r.date.slice(0,7)]=1; });
+keys=Object.keys(set).sort();
+labelFn=k=>trM[+k.slice(5,7)-1]+' '+k.slice(2,4);
+}
+const data=bucketize(keyFn);
+
+let tc=0,th=0,tg=0; const allp={};
+keys.forEach(k=>{ const b=data[k]; if(!b) return; tc+=b.procs; th+=patsOf(b); tg+=b.hak;
+Object.assign(allp,b.pats); });
+$('anCount').textContent=tc;
+$('anPat').textContent=Object.keys(allp).length;
+$('anGross').textContent=fmt(keys.reduce((a,k)=>a+(data[k]?data[k].gross:0),0));
+$('anHak').textContent=fmt(tg);
+$('anaTitle').textContent=title;
+
+const maxH=Math.max(1,...keys.map(k=>data[k]?data[k].hak:0));
+const ch=$('anaChart'); ch.innerHTML='';
+keys.forEach(k=>{
+const b=data[k], hak=b?b.hak:0;
+const row=document.createElement('div'); row.className='bar-row';
+row.innerHTML='<span class="bl">'+labelFn(k)+'</span>'+
+'<div class="bar-track"><div class="bar-fill" style="width:'+(hak/maxH*100).toFixed(1)+'%"></div></div>'+
+'<span class="bv">'+(hak?fmt(hak):'—')+'</span>';
+ch.appendChild(row);
+});
+
+const tb=document.querySelector('#tblAna tbody'); tb.innerHTML='';
+keys.slice().reverse().forEach(k=>{
+const b=data[k]; if(!b) return;
+tb.innerHTML+='<tr><td>'+labelFn(k)+'</td><td class="num">'+b.procs+'</td><td class="num">'+patsOf(b)+'</td><td class="num">'+fmt(b.gross)+'</td><td class="num" style="color:#fbbf24;font-weight:700">'+fmt(b.hak)+'</td></tr>';
+});
+if(!tb.innerHTML) tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--muted)">Bu dönemde kayıt yok</td></tr>';
+
+const cmp=$('anaCompare');
+if(anaRange==='monthly'){
+cmp.hidden=false;
+const months=Object.keys(data).sort();
+const cb=document.querySelector('#tblCmp tbody'); cb.innerHTML='';
+let prev=null;
+months.forEach(k=>{
+const b=data[k];
+let dcell='<span style="color:var(--muted)">—</span>';
+if(prev && prev.hak>0){
+const d=(b.hak-prev.hak)/prev.hak*100;
+dcell='<span class="'+(d>=0?'up':'down')+'">'+(d>=0?'▲ +':'▼ ')+d.toFixed(1).replace('.',',')+'%</span>';
+}else if(prev){
+dcell='<span class="up">▲ yeni</span>';
+}
+cb.innerHTML+='<tr><td>'+labelFn(k)+'</td><td class="num">'+b.procs+'</td><td class="num">'+patsOf(b)+'</td><td class="num">'+fmt(b.gross)+'</td><td class="num" style="color:#fbbf24;font-weight:700">'+fmt(b.hak)+'</td><td class="num">'+dcell+'</td></tr>';
+prev=b;
+});
+}else{
+cmp.hidden=true;
+}
+}
+
+/* ================= OCR (ETİKETTEN METİN OKUMA) ================= */
+let ocrBusy=false, ocrPreloaded=false;
+$('btnCapture').addEventListener('click',captureOcr);
+
+window.addEventListener('load',preloadTesseract);
+function preloadTesseract(){
+if(ocrPreloaded || window.Tesseract) return;
+ocrPreloaded=true;
+const s=document.createElement('script');
+s.src='https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js';
+s.onerror=()=>{ ocrPreloaded=false; };
+document.head.appendChild(s);
+}
+
+function captureFrame(contrast){
+const video=$('videoEl');
+const vw=video.videoWidth, vh=video.videoHeight;
+const cw=Math.round(vw*0.72), ch=Math.round(vh*0.44);
+const sx=Math.round((vw-cw)/2), sy=Math.round((vh-ch)/2 - vh*0.02);
+const c=document.createElement('canvas');
+c.width=cw; c.height=ch;
+const ctx=c.getContext('2d');
+ctx.drawImage(video,sx,sy,cw,ch,0,0,cw,ch);
+try{
+const img=ctx.getImageData(0,0,cw,ch), d=img.data;
+for(let i=0;i<d.length;i+=4){
+let v=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+v=(v-128)*contrast+128;
+v=v<0?0:v>255?255:v;
+d[i]=d[i+1]=d[i+2]=v;
+}
+ctx.putImageData(img,0,0);
+}catch(e){}
+return c;
+}
+
+async function captureOcr(){
+if(ocrBusy) return;
+const video=$('videoEl');
+if(!video || !video.videoWidth){ toast('Kamera hazır değil'); return; }
+ocrBusy=true;
+const btn=$('btnCapture');
+try{
+let info=null;
+for(const contrast of [1.5, 2.3]){
+btn.textContent='⏳ Okunuyor...';
+const c=captureFrame(contrast);
+const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+const text=await runOcr(blob, btn);
+info=parseOcr(text);
+if(info.protocol||info.hastaNo||info.nameFromLabel) break;
+}
+if(info && (info.protocol||info.hastaNo||info.nameFromLabel)){
+beep();
+if(info.name) $('pName').value=info.name;
+if(info.surname) $('pSurname').value=info.surname;
+if(info.protocol) $('pProtocol').value=info.protocol;
+if(info.hastaNo) $('pHastaNo').value=info.hastaNo;
+$('patientForm').hidden=false;
+closeScan();
+toast('Etiket okundu ✓');
+}else{
+toast('Okunamadı — etiketi yaklaştırın, flaş açık, sabit tutun');
+}
+}catch(e){
+const msg=(e&&e.message)?e.message:String(e);
+toast('OCR hatası: '+msg.slice(0,70));
+}
+ocrBusy=false;
+btn.textContent='📸 Etiketi Oku';
+}
+async function runOcr(blob, btn){
+try{
+if('TextDetector' in window){
+const detector=new TextDetector();
+const results=await detector.detect(blob);
+const t=(results||[]).map(r=>r.rawValue||'').join('\n');
+if(t.trim().length>=8) return t;
+}
+}catch(e){}
+if(!window.Tesseract){
+if(btn) btn.textContent='⏳ Motor indiriliyor (bir kez)...';
+await new Promise((res,rej)=>{
+const s=document.createElement('script');
+s.src='https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js';
+s.onload=res; s.onerror=()=>rej(new Error('motor-inmedi')); document.head.appendChild(s);
+});
+}
+if(btn) btn.textContent='⏳ Okunuyor...';
+const timeoutP=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),45000));
+const run=lp=>{
+const opts={logger:()=>{}};
+if(lp) opts.langPath=lp;
+return Tesseract.recognize(blob,'tur',opts);
+};
+let res;
+try{ res=await Promise.race([run('https://tessdata.projectnaptha.com/4.0.0_fast'),timeoutP]); }
+catch(e){ res=await Promise.race([run(null),timeoutP]); }
+return res.data.text||'';
+}
+
+function capTr(s){ return s ? s.charAt(0).toLocaleUpperCase('tr')+s.slice(1).toLocaleLowerCase('tr') : s; }
+function parseOcr(raw){
+let name='',surname='',protocol='',hastaNo='',nameFromLabel=false;
+const lines=(raw||'').split('\n');
+for(const ln of lines){
+const m=ln.match(/protok[oö]l[^\d]{0,12}(\d{5,})/i);
+if(m){ protocol=m[1]; break; }
+}
+for(const ln of lines){
+if(/hasta\s*(no|numara|id)/i.test(ln) && !/do[ğg]um/i.test(ln)){
+const m=ln.match(/(\d{4,})/);
+if(m){ hastaNo=m[1]; break; }
+}
+}
+for(const ln of lines){
+const m=ln.match(/ad[ıi]?\s*soyad[ıi]?[^A-Za-zÇĞİÖŞÜçğıöşü]{0,4}([A-Za-zÇĞİÖŞÜçğıöşü'’\-\s]{3,})/i);
+if(m){
+const words=m[1].replace(/[^A-Za-zÇĞİÖŞÜçğıöşü'’\-\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+if(words.length>=2){ name=words[0]; surname=words.slice(1).join(' '); nameFromLabel=true; break; }
+}
+}
+if(!name){
+const KW=/protokol|hasta|numara|\btc\b|kurum|tarih|do[ğg]um|tar\b|sigorta|doktor|bölüm|bolum|no\s*:/i;
+for(const ln of lines){
+if(/\d{2}[./]\d{2}/.test(ln) || KW.test(ln)) continue;
+const words=ln.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+if(words.length<2 || !words.every(w=>w.length>=2)) continue;
+const letters=ln.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g,'');
+const up=ln.replace(/[^A-ZÇĞİÖŞÜ]/g,'').length;
+if(letters.length>=6 && up/letters.length>=0.7){ name=words[0]; surname=words.slice(1).join(' '); break; }
+}
+}
+if(!protocol){
+for(const ln of lines){
+if(/\d{2}[./-]\d{2}/.test(ln)) continue;
+const m=ln.match(/(\d{6,8})/);
+if(m){ protocol=m[1]; break; }
+}
+}
+if(protocol && patients[protocol]){
+if(!name){ name=patients[protocol].name||''; surname=patients[protocol].surname||''; }
+if(!hastaNo && patients[protocol].hastaNo) hastaNo=patients[protocol].hastaNo;
+}
+if(name) name=capTr(name);
+if(surname) surname=surname.split(/\s+/).map(capTr).join(' ');
+return {name,surname,protocol,hastaNo};
+}
+
+function updateHeader(){
+const ym=today().slice(0,7);
+const hak=monthRecords(ym).reduce((a,r)=>a+r.lines.reduce((x,l)=>x+l.price*l.pct/100,0),0);
+$('hdrTotal').textContent='Bu ay: '+fmt(hak);
+}
+
+fillIns(); renderChips(); clearForm(); updateHeader();
+</script>
+</body>
+</html>
