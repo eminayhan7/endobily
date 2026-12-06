@@ -889,7 +889,7 @@ cmp.hidden=true;
 }
 }
 
-/* ================= OCR (ETİKETTEN METİN OKUMA) — v5 ================= */
+/* ================= OCR (ETİKETTEN METİN OKUMA) ================= */
 let ocrBusy=false;
 let ocrWorkerPromise=null;
 $('btnCapture').addEventListener('click',captureOcr);
@@ -910,11 +910,13 @@ document.head.appendChild(s);
 }
 const worker=await Tesseract.createWorker('tur',1,{
 langPath:'https://tessdata.projectnaptha.com/4.0.0_fast',
+cacheMethod:'write',
 logger:m=>{
 if(!btn) return;
 if(m.status==='recognizing text') btn.textContent='⏳ Okunuyor %'+Math.round((m.progress||0)*100);
 },
 });
+try{ await worker.setParameters({tessedit_pageseg_mode:'6'}); }catch(e){}
 return worker;
 })();
 ocrWorkerPromise.catch(()=>{ ocrWorkerPromise=null; });
@@ -942,8 +944,47 @@ d[i]=d[i+1]=d[i+2]=v;
 }
 ctx.putImageData(img,0,0);
 }catch(e){}
+if(cw>900){
+const f=900/cw;
+const c2=document.createElement('canvas');
+c2.width=900; c2.height=Math.max(1,Math.round(ch*f));
+c2.getContext('2d').drawImage(c,0,0,c2.width,c2.height);
+return c2;
+}
 return c;
 }
+
+/* Otomatik tarama: etiketi gösterince kendiliğinden okur */
+let autoTimer=null;
+setInterval(()=>{ if($('scanModal') && $('scanModal').classList.contains('open')) startAutoOcr(); },1000);
+function startAutoOcr(){
+stopAutoOcr();
+autoTimer=setInterval(async ()=>{
+if(ocrBusy) return;
+const video=$('videoEl');
+if(!video || !video.videoWidth) return;
+if(!$('scanModal').classList.contains('open')){ stopAutoOcr(); return; }
+ocrBusy=true;
+try{
+const c=captureFrame(1.7);
+const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+const text=await runOcr(blob,null);
+const info=parseOcr(text);
+if(info.protocol && (info.name || info.hastaNo)){
+beep();
+if(info.name) $('pName').value=info.name;
+if(info.surname) $('pSurname').value=info.surname;
+if(info.protocol) $('pProtocol').value=info.protocol;
+if(info.hastaNo) $('pHastaNo').value=info.hastaNo;
+$('patientForm').hidden=false;
+closeScan();
+toast('Etiket okundu ✓');
+}
+}catch(e){}
+ocrBusy=false;
+},2200);
+}
+function stopAutoOcr(){ if(autoTimer){ clearInterval(autoTimer); autoTimer=null; } }
 
 async function captureOcr(){
 if(ocrBusy) return;
