@@ -708,7 +708,6 @@ const mr=monthRecords(ym).slice().sort((a,b)=>(a.date||'').localeCompare(b.date|
 if(!mr.length) return toast('Bu ay indirilecek kayıt yok');
 const mName=trM[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
 
-/* --- Sayfa 1: Detay --- */
 const detRows=[
 [{v:'EndoBily — Aylık Hakediş Raporu', s:6}],
 [{v:'Dönem: '+mName, s:7}],
@@ -736,7 +735,6 @@ detRows.push([
 {v:sumHak, s:3, f:'SUM(J5:J'+last+')'},
 ]);
 
-/* --- Sayfa 2: Özet --- */
 const ozRows=[[{v:'Dönem Özeti — '+mName, s:6}],[]];
 const pats=new Set(mr.map(r=>r.protocol||('x'+r.id)));
 const g=mr.reduce((a,r)=>a+r.lines.reduce((x,l)=>x+l.price,0),0);
@@ -768,7 +766,6 @@ Object.entries(byP).sort((a,b)=>b[1].h-a[1].h).forEach(([k,v])=>{
 ozRows.push([{v:k, s:5},{v:v.n, s:5},{v:v.g, s:2},{v:v.h, s:2}]);
 });
 
-/* --- Sayfa 3: Aylık Kıyas --- */
 const kyRows=[[{v:'Aylık Karşılaştırma (tüm kayıtlar)', s:6}],[]];
 kyRows.push(['Ay','İşlem','Hasta','Tutar','Hakediş','Önceki Aya Göre'].map(v=>({v, s:1})));
 const mb=bucketize(d=>d.slice(0,7));
@@ -892,20 +889,40 @@ cmp.hidden=true;
 }
 }
 
-/* ================= OCR (ETİKETTEN METİN OKUMA) ================= */
-let ocrBusy=false, ocrPreloaded=false;
+/* ================= OCR (ETİKETTEN METİN OKUMA) — v5 ================= */
+let ocrBusy=false;
+let ocrWorkerPromise=null;
 $('btnCapture').addEventListener('click',captureOcr);
 
-window.addEventListener('load',preloadTesseract);
-function preloadTesseract(){
-if(ocrPreloaded || window.Tesseract) return;
-ocrPreloaded=true;
+/* Uygulama açılırken OCR motorunu + Türkçe modeli sessizce hazırla (v5) */
+window.addEventListener('load',()=>{ getOcrWorker(null).catch(()=>{}); });
+function getOcrWorker(btn){
+if(!ocrWorkerPromise){
+ocrWorkerPromise=(async()=>{
+if(btn) btn.textContent='⏳ Motor hazırlanıyor (ilk sefer biraz sürer)...';
+if(!window.Tesseract){
+await new Promise((res,rej)=>{
 const s=document.createElement('script');
-s.src='https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js';
-s.onerror=()=>{ ocrPreloaded=false; };
+s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+s.onload=res; s.onerror=()=>rej(new Error('motor-inmedi'));
 document.head.appendChild(s);
+});
+}
+const worker=await Tesseract.createWorker('tur',1,{
+langPath:'https://tessdata.projectnaptha.com/4.0.0_fast',
+logger:m=>{
+if(!btn) return;
+if(m.status==='recognizing text') btn.textContent='⏳ Okunuyor %'+Math.round((m.progress||0)*100);
+},
+});
+return worker;
+})();
+ocrWorkerPromise.catch(()=>{ ocrWorkerPromise=null; });
+}
+return ocrWorkerPromise;
 }
 
+/* Çerçeve bölgesini kırp + gri + kontrast */
 function captureFrame(contrast){
 const video=$('videoEl');
 const vw=video.videoWidth, vh=video.videoHeight;
@@ -972,24 +989,10 @@ const t=(results||[]).map(r=>r.rawValue||'').join('\n');
 if(t.trim().length>=8) return t;
 }
 }catch(e){}
-if(!window.Tesseract){
-if(btn) btn.textContent='⏳ Motor indiriliyor (bir kez)...';
-await new Promise((res,rej)=>{
-const s=document.createElement('script');
-s.src='https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js';
-s.onload=res; s.onerror=()=>rej(new Error('motor-inmedi')); document.head.appendChild(s);
-});
-}
+const worker=await getOcrWorker(btn);
 if(btn) btn.textContent='⏳ Okunuyor...';
-const timeoutP=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),45000));
-const run=lp=>{
-const opts={logger:()=>{}};
-if(lp) opts.langPath=lp;
-return Tesseract.recognize(blob,'tur',opts);
-};
-let res;
-try{ res=await Promise.race([run('https://tessdata.projectnaptha.com/4.0.0_fast'),timeoutP]); }
-catch(e){ res=await Promise.race([run(null),timeoutP]); }
+const timeoutP=new Promise((_,rej)=>setTimeout(()=>rej(new Error('45 sn sınırı aşıldı')),45000));
+const res=await Promise.race([worker.recognize(blob),timeoutP]);
 return res.data.text||'';
 }
 
