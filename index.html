@@ -894,7 +894,6 @@ let ocrBusy=false;
 let ocrWorkerPromise=null;
 $('btnCapture').addEventListener('click',captureOcr);
 
-/* Uygulama açılırken OCR motorunu + Türkçe modeli sessizce hazırla (v5) */
 window.addEventListener('load',()=>{ getOcrWorker(null).catch(()=>{}); });
 function getOcrWorker(btn){
 if(!ocrWorkerPromise){
@@ -916,7 +915,7 @@ if(!btn) return;
 if(m.status==='recognizing text') btn.textContent='⏳ Okunuyor %'+Math.round((m.progress||0)*100);
 },
 });
-try{ await worker.setParameters({tessedit_pageseg_mode:'6'}); }catch(e){}
+try{ await worker.setParameters({tessedit_pageseg_mode:'6', tessedit_do_invert:'0'}); }catch(e){}
 return worker;
 })();
 ocrWorkerPromise.catch(()=>{ ocrWorkerPromise=null; });
@@ -924,7 +923,6 @@ ocrWorkerPromise.catch(()=>{ ocrWorkerPromise=null; });
 return ocrWorkerPromise;
 }
 
-/* Çerçeve bölgesini kırp + gri + kontrast */
 function captureFrame(contrast){
 const video=$('videoEl');
 const vw=video.videoWidth, vh=video.videoHeight;
@@ -944,31 +942,35 @@ d[i]=d[i+1]=d[i+2]=v;
 }
 ctx.putImageData(img,0,0);
 }catch(e){}
-if(cw>900){
-const f=900/cw;
+if(cw>800){
+const f=800/cw;
 const c2=document.createElement('canvas');
-c2.width=900; c2.height=Math.max(1,Math.round(ch*f));
+c2.width=800; c2.height=Math.max(1,Math.round(ch*f));
 c2.getContext('2d').drawImage(c,0,0,c2.width,c2.height);
 return c2;
 }
 return c;
 }
 
-/* Otomatik tarama: etiketi gösterince kendiliğinden okur */
-let autoTimer=null;
-setInterval(()=>{ if($('scanModal') && $('scanModal').classList.contains('open')) startAutoOcr(); },1000);
-function startAutoOcr(){
-stopAutoOcr();
-autoTimer=setInterval(async ()=>{
-if(ocrBusy) return;
-const video=$('videoEl');
-if(!video || !video.videoWidth) return;
-if(!$('scanModal').classList.contains('open')){ stopAutoOcr(); return; }
+/* Otomatik tarama: kamera açıkken aralıksız döngü — etiket görünür görünmez okur */
+let autoRunning=false;
+setInterval(()=>{
+const open=$('scanModal') && $('scanModal').classList.contains('open');
+if(open && !autoRunning){
+autoRunning=true;
+autoLoop().catch(()=>{}).finally(()=>{ autoRunning=false; });
+}
+},500);
+
+async function autoLoop(){
+while($('scanModal').classList.contains('open')){
+if(!ocrBusy){
 ocrBusy=true;
 try{
+const video=$('videoEl');
+if(video && video.videoWidth){
 const c=captureFrame(1.7);
-const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
-const text=await runOcr(blob,null);
+const text=await runOcr(c,null);
 const info=parseOcr(text);
 if(info.protocol && (info.name || info.hastaNo)){
 beep();
@@ -979,12 +981,15 @@ if(info.hastaNo) $('pHastaNo').value=info.hastaNo;
 $('patientForm').hidden=false;
 closeScan();
 toast('Etiket okundu ✓');
+return;
+}
 }
 }catch(e){}
 ocrBusy=false;
-},2200);
 }
-function stopAutoOcr(){ if(autoTimer){ clearInterval(autoTimer); autoTimer=null; } }
+await new Promise(r=>setTimeout(r,350));
+}
+}
 
 async function captureOcr(){
 if(ocrBusy) return;
@@ -997,8 +1002,7 @@ let info=null;
 for(const contrast of [1.5, 2.3]){
 btn.textContent='⏳ Okunuyor...';
 const c=captureFrame(contrast);
-const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
-const text=await runOcr(blob, btn);
+const text=await runOcr(c, btn);
 info=parseOcr(text);
 if(info.protocol||info.hastaNo||info.nameFromLabel) break;
 }
