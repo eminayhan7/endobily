@@ -1802,6 +1802,141 @@ function parseLabel(raw) {
 
   return out;
 }
+/* ================= V4: İSİM KORUMASI + KURUM/SİGORTA OKUMA ================= */
+function matchInsurance(text){
+  if(!text) return "";
+  const f = String(text).toLocaleUpperCase("tr-TR")
+    .replace(/İ/g,"I").replace(/Ç/g,"C").replace(/Ğ/g,"G")
+    .replace(/Ö/g,"O").replace(/Ş/g,"S").replace(/Ü/g,"U");
+  const MAP = [
+    ["ALLIANZ","TSS Allianz"],["HIBRIT","Allianz Hibrid"],["AXA","TSS AXA"],
+    ["ANADOLU","TSS Anadolu"],["MEDISA","TSS Medisa"],["DOGA","TSS Doğa"],
+    ["UNICO","TSS Unico"],["TURKIYE","TSS Türkiye"],["ACIBADEM","TSS Acıbadem"],
+    ["GARANTI","Garanti Bankası"],["IS BANK","İş Bankası"],["HALKBANK","Halkbankası"],
+    ["YAPI KREDI","Yapı Kredi"],["ANKARA","Ankara Sigorta"],["DEMIR","Demir Sigorta"],
+    ["SGK","SGK"],["VAKIF","Vakıfbank"],["KATILIM","TSS Katılım"]
+  ];
+  for(const [k,v] of MAP){ if(f.includes(k)) return v; }
+  return "";
+}
+
+function parseLabel(raw) {
+  const out = {name:"",surname:"",hastaNo:"",protocol:"",ins:""};
+  const lines = String(raw||"").split(/\r?\n/)
+    .map(s=>s.trim()).filter(Boolean);
+  const FL = lines.map(s=>s.toLocaleUpperCase("tr-TR"));
+
+  const stopRe = /hasta\s*n[oö0]|protok|\btc\b|tak[iı]p|do[ğg]um|kurum|pr\.?\s*tar|tar[iı]h|gastro|uzm|doktor|c[iı]ns[iı]yet/i;
+  const dateRe = /\d{2}[./]\d{2}/;
+  const vowel = /[aeiıoöuü]/i;
+  const badWord = /^(no|nu|ne|tc|e)$/i;
+
+  // 1) Protokol
+  for (const ln of lines) {
+    const m = ln.match(/protok[^\d]{0,15}(\d{4,14})(?!\d)/i);
+    if (m) { out.protocol = m[1]; break; }
+  }
+
+  // 2) Hasta No
+  for (const ln of lines) {
+    if (/do[ğg]um/i.test(ln)) continue;
+    const m = ln.match(/hasta\s*n[oö0]?[^\d]{0,10}(\d{4,14})(?!\d)/i);
+    if (m) { out.hastaNo = m[1]; break; }
+  }
+
+  // 3) Kurum → sigorta eşleşmesi
+  for (const ln of lines) {
+    if (!/kurum/i.test(ln)) continue;
+    out.ins = matchInsurance(ln.replace(/.*kurum\s*:?\s*/i, ""));
+    break;
+  }
+
+  // 4) Ad Soyad — açık başlık şart; her kelime BÜYÜK harf veya Büyük harf başlı,
+  //    içinde ünlü olmalı, "No/Tc/E" gibi parçalar reddedilir
+  const headRe = /ad[ıiİl1t]?\s*soyad[ıiİl1t]?|ad\s+soyad/i;
+  const wordOk = w => /^([A-ZÇĞİÖŞÜ]{2,}|[A-ZÇĞİÖŞÜ][a-zçğıöşü]+)$/.test(w)
+                        && vowel.test(w) && !badWord.test(w);
+  for (const ln of lines) {
+    if (!headRe.test(ln)) continue;
+    let val = ln.slice(ln.search(headRe)).replace(headRe, "");
+    val = val.replace(/^[^A-Za-zÇĞİÖŞÜçğıöşü]{0,10}/, "");
+    const stopAt = val.search(stopRe);
+    if (stopAt >= 0) val = val.slice(0, stopAt);
+    val = val.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü'’\-\s]/g," ")
+             .replace(/\s+/g," ").trim();
+    const words = val.split(" ").filter(Boolean);
+    if (words.length >= 2 && words.length <= 7 && words.every(wordOk)) {
+      out.name = words.slice(0,-1).join(" ");
+      out.surname = words[words.length-1];
+      break;
+    }
+  }
+
+  // 5) Yedek isim: TAMAMEN büyük harf + ünlü şartı (barkod çöpü "SGKDY",
+  //    "ii No" gibi parçalar burada da elenir)
+  if (!out.name) {
+    for (const ln of lines) {
+      if (dateRe.test(ln) || stopRe.test(ln)) continue;
+      const words = ln.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü\s]/g," ")
+                      .split(/\s+/).filter(Boolean);
+      if (words.length < 2 || words.length > 7) continue;
+      const allOk = words.every(w =>
+        /^[A-ZÇĞİÖŞÜ]{2,}$/.test(w) && vowel.test(w) && !badWord.test(w));
+      if (allOk) {
+        out.name = words.slice(0,-1).join(" ");
+        out.surname = words[words.length-1];
+        break;
+      }
+    }
+  }
+
+  // 6) Yedek protokol
+  if (!out.protocol) {
+    for (const ln of lines) {
+      if (dateRe.test(ln) || stopRe.test(ln)) continue;
+      const m = ln.match(/^\D*(\d{6,8})\D*$/);
+      if (m) { out.protocol = m[1]; break; }
+    }
+  }
+
+  // 7) Hasta hafızası tamamlayıcı
+  if (out.protocol && patients[out.protocol]) {
+    const p = patients[out.protocol];
+    if (!out.name) { out.name = p.name || ""; out.surname = p.surname || ""; }
+    if (!out.hastaNo && p.hastaNo) out.hastaNo = p.hastaNo;
+  }
+
+  return out;
+}
+
+/* applyInfo v4 — sigorta seçimini de ekler */
+function applyInfo(info) {
+  $("pName").value = info.name || "";
+  $("pSurname").value = info.surname || "";
+  $("pHastaNo").value = info.hastaNo || "";
+  $("pProtocol").value = info.protocol || "";
+  $("patientForm").hidden = false;
+
+  if (info.ins) {
+    const sel = $("pIns");
+    if (![...sel.options].some(o => o.value === info.ins)) {
+      const o = document.createElement("option");
+      o.value = o.textContent = info.ins;
+      sel.appendChild(o);
+    }
+    sel.value = info.ins;
+  }
+
+  $("reviewNote").textContent =
+    (info.name && info.surname && info.hastaNo && info.protocol)
+      ? "Etiket okundu. Bilgileri kontrol edip kaydedin."
+      : "Etiket kısmen okundu. Boş alanları tamamlayın.";
+  $("reviewNote").hidden = false;
+  beep();
+  showTab("new");
+  window.scrollTo(0,0);
+}
+
 
 
 </script>
