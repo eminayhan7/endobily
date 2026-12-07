@@ -1725,6 +1725,84 @@ fillIns();
 clearForm();
 $("sumMonth").value = today().slice(0,7);
 updateHeader();
+/* ================= PROTOKOL DÜZELTMESİ (yeni parseLabel — eskisinin üzerine geçer) ================= */
+function parseLabel(raw) {
+  const out = {name:"",surname:"",hastaNo:"",protocol:""};
+  const lines = String(raw||"").split(/\r?\n/)
+    .map(s=>s.trim()).filter(Boolean);
+
+  const stopRe = /hasta\s*n[oö0]|protok|t\.?\s*c\.?\b|takip|do[ğg]um|kurum|pr\.?\s*tar|tarih|gastro|uzm|doktor/i;
+  const dateRe = /\d{2}[./]\d{2}/;
+
+  // 1) Protokol: "protok..." geçen satırda, sonrasındaki ilk 4-14 haneli sayı.
+  //    "No/Nu/Ne/N:" ayrımı YAPILMAZ — OCR başlığı her türlü bozabilir.
+  for (const ln of lines) {
+    const m = ln.match(/protok[^\d]{0,15}(\d{4,14})(?!\d)/i);
+    if (m) { out.protocol = m[1]; break; }
+  }
+
+  // 2) Hasta No (doğum tarihi satırına karışma)
+  for (const ln of lines) {
+    if (/do[ğg]um/i.test(ln)) continue;
+    const m = ln.match(/hasta\s*n[oö0]?[^\d]{0,10}(\d{4,14})(?!\d)/i);
+    if (m) { out.hastaNo = m[1]; break; }
+  }
+
+  // 3) Ad Soyad — açık başlık eşleşmesi
+  for (const ln of lines) {
+    const m = ln.match(/ad[ıi]?\s*soyad[ıi]?[^A-Za-zÇĞİÖŞÜçğıöşü]{0,6}([A-Za-zÇĞİÖŞÜçğıöşü'’\-\s]{3,})/i);
+    if (!m) continue;
+    let val = m[1];
+    const stopAt = val.search(stopRe);
+    if (stopAt >= 0) val = val.slice(0, stopAt);
+    val = val.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü'’\-\s]/g," ")
+             .replace(/\s+/g," ").trim();
+    const words = val.split(" ").filter(Boolean);
+    if (words.length >= 2 && words.length <= 7) {
+      out.name = words.slice(0,-1).join(" ");
+      out.surname = words[words.length-1];
+      break;
+    }
+  }
+
+  // 4) Yedek isim: büyük harf baskılı, tarih/saat içermeyen satır
+  if (!out.name) {
+    for (const ln of lines) {
+      if (dateRe.test(ln) || stopRe.test(ln)) continue;
+      const words = ln.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü\s]/g," ")
+                      .split(/\s+/).filter(Boolean);
+      if (words.length < 2 || words.length > 7) continue;
+      if (!words.every(w => w.length >= 2)) continue;
+      const letters = ln.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g,"");
+      const up = ln.replace(/[^A-ZÇĞİÖŞÜ]/g,"").length;
+      if (letters.length >= 6 && up/letters.length >= 0.6) {
+        out.name = words.slice(0,-1).join(" ");
+        out.surname = words[words.length-1];
+        break;
+      }
+    }
+  }
+
+  // 5) Yedek protokol: başlık hiç okunamadıysa, satırı TEK BAŞINA
+  //    6-8 haneli sayı olan satırdan al (tarih/saat/kurum satırları elenir)
+  if (!out.protocol) {
+    for (const ln of lines) {
+      if (dateRe.test(ln) || stopRe.test(ln)) continue;
+      const m = ln.match(/^\D*(\d{6,8})\D*$/);
+      if (m) { out.protocol = m[1]; break; }
+    }
+  }
+
+  // 6) Hasta hafızası tamamlayıcı: protokol biliniyorsa ad/soyad/hasta no getir
+  if (out.protocol && patients[out.protocol]) {
+    const p = patients[out.protocol];
+    if (!out.name) { out.name = p.name || ""; out.surname = p.surname || ""; }
+    if (!out.hastaNo && p.hastaNo) out.hastaNo = p.hastaNo;
+  }
+
+  return out;
+}
+
 
 </script>
 </body>
